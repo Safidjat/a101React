@@ -1,0 +1,227 @@
+Все, теперь картина полная! Спасибо за весь код. Вы абсолютно правы в своих догадках. Давайте разложим все по полочкам и создадим идеальную структуру.
+
+### Ключевая проблема
+
+Ваш `Header` пытается быть "всем для всех". Он содержит сложную логику `useEffect`, чтобы понять, какой сейчас URL, и на основании этого показать или скрыть `MenuBar`. Это антипаттерн, который делает код хрупким и сложным.
+
+### Решение: Разные лэйауты для разных разделов
+
+Вы совершенно правы: вам нужно несколько лэйаутов.
+1.  **Лэйаут для `/extra`**: Со своим особенным `Header`, который *всегда* показывает `MenuBar`.
+2.  **Лэйаут для `/normal` и `/kapida`**: С другим, более простым `Header`, который `MenuBar` *никогда* не показывает.
+
+Футер у вас, судя по всему, общий для всех, поэтому мы его вынесем на самый верхний уровень.
+
+---
+
+### Шаг 1: Правильная файловая структура
+
+Давайте организуем файлы так, чтобы все было логично. Это общепринятая практика в больших React-проектах.
+
+```
+src/
+├── assets/
+│   └── img/
+├── components/
+│   ├── common/
+│   │   ├── Footer.jsx       (Общий для всех, поэтому в 'common')
+│   │   └── MainContainer.jsx  (Просто обертка для контента, если понадобится)
+│   ├── extra/
+│   │   ├── ExtraHeader.jsx  (Хэдер ТОЛЬКО для раздела Extra)
+│   │   ├── MenuBar.jsx
+│   │   └── ... (другие компоненты, специфичные для Extra)
+│   ├── shared/
+│   │   ├── SharedHeader.jsx (Общий хэдер для Normal и Kapida)
+│   └── ... (другие мелкие переиспользуемые компоненты)
+├── layouts/
+│   ├── ExtraLayout.jsx
+│   └── SharedLayout.jsx     (Общий лэйаут для Normal и Kapida)
+├── pages/
+│   ├── ExtraMainPage.jsx
+│   ├── KategorilerPage.jsx
+│   ├── SepetimPage.jsx
+│   ├── KampaniyalarPage.jsx
+│   ├── HesabimPage.jsx
+│   ├── NormalMainPage.jsx
+│   └── KapidaMainPage.jsx
+├── services/
+│   └── index.js             (Ваши функции для работы с API)
+└── App.jsx                  (Главный файл с роутами)
+```
+
+**Почему такая структура?**
+*   **`pages`**: Компоненты, которые соответствуют целой странице. Они собирают вместе более мелкие компоненты.
+*   **`components`**: Переиспользуемые "кирпичики".
+*   **`layouts`**: "Скелеты" страниц, которые определяют общую структуру (шапка, подвал, сайдбар) и содержат `<Outlet />`.
+*   Разделение компонентов по фичам (`extra/`, `shared/`) помогает не запутаться.
+
+---
+
+### Шаг 2: Создаем компоненты и лэйауты
+
+#### 1. `src/components/extra/ExtraHeader.jsx`
+
+Это ваш старый `Header`, но **сильно упрощенный**. Мы выкидываем из него всю логику с `useLocation`.
+
+```jsx
+// src/components/extra/ExtraHeader.jsx
+import { useState, useEffect } from "react";
+import { NavLink } from "react-router-dom";
+import MenuBar from "./MenuBar"; // Путь изменился!
+
+export default function ExtraHeader() {
+    const [shadow, setShadow] = useState(false);
+
+    useEffect(() => {
+        const handleScroll = () => setShadow(window.scrollY > 0);
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    return (
+        <header className="sticky top-0 z-20">
+            {/* JSX навигации с 3 кнопками (normal, extra, kapida) */}
+            <nav> ... </nav>
+            {/* JSX с поиском */}
+            <aside> ... </aside>
+            {/* MenuBar рендерится ВСЕГДА, без условий */}
+            <MenuBar shadow={shadow} />
+        </header>
+    );
+}
+```
+
+#### 2. `src/components/shared/SharedHeader.jsx`
+
+Это копия `ExtraHeader`, но **без** `MenuBar` и без логики `shadow`.
+
+```jsx
+// src/components/shared/SharedHeader.jsx
+import { NavLink } from "react-router-dom";
+
+export default function SharedHeader() {
+    return (
+        <header className="sticky top-0 z-20">
+            {/* JSX навигации с 3 кнопками (normal, extra, kapida) */}
+            <nav> ... </nav>
+            {/* JSX с поиском */}
+            <aside> ... </aside>
+            {/* MenuBar здесь НЕТ */}
+        </header>
+    );
+}
+```
+
+#### 3. `src/layouts/ExtraLayout.jsx`
+
+Лэйаут, который использует `ExtraHeader`.
+
+```jsx
+// src/layouts/ExtraLayout.jsx
+import { Outlet } from "react-router-dom";
+import ExtraHeader from "../components/extra/ExtraHeader";
+
+export default function ExtraLayout() {
+    return (
+        <>
+            <ExtraHeader />
+            {/* Контент страниц /extra/* будет здесь */}
+            <Outlet />
+        </>
+    );
+}
+```
+
+#### 4. `src/layouts/SharedLayout.jsx`
+
+Лэйаут, который использует `SharedHeader`.
+
+```jsx
+// src/layouts/SharedLayout.jsx
+import { Outlet } from "react-router-dom";
+import SharedHeader from "../components/shared/SharedHeader";
+
+export default function SharedLayout() {
+    return (
+        <>
+            <SharedHeader />
+            {/* Контент страниц /normal и /kapida будет здесь */}
+            <Outlet />
+        </>
+    );
+}
+```
+
+---
+
+### Шаг 3: Собираем все в `App.jsx`
+
+Это финальный и самый важный шаг. Здесь мы описываем всю логику роутинга.
+
+```jsx
+// src/App.jsx
+
+import { Navigate, Route, Routes } from "react-router-dom";
+
+// Общие компоненты
+import Footer from "./components/common/Footer";
+
+// Лэйауты
+import ExtraLayout from "./layouts/ExtraLayout";
+import SharedLayout from "./layouts/SharedLayout";
+
+// Страницы
+import ExtraMainPage from "./pages/ExtraMainPage";
+import KategorilerPage from "./pages/KategorilerPage";
+import SepetimPage from "./pages/SepetimPage";
+import KampaniyalarPage from "./pages/KampaniyalarPage";
+import HesabimPage from "./pages/HesabimPage";
+import NormalMainPage from "./pages/NormalMainPage";
+import KapidaMainPage from "./pages/KapidaMainPage";
+
+
+function App() {
+    return (
+        <>
+            <main className="bg-[#f3f6fa]">
+                <Routes>
+                    {/* Перенаправление с главной страницы */}
+                    <Route path="/" element={<Navigate to="/extra" replace />} />
+
+                    {/* Группа роутов для раздела /extra */}
+                    <Route path="/extra" element={<ExtraLayout />}>
+                        <Route index element={<ExtraMainPage />} />
+                        <Route path="kategoriler" element={<KategorilerPage />} />
+                        <Route path="sepetim" element={<SepetimPage />} />
+                        <Route path="kampaniyalar" element={<KampaniyalarPage />} />
+                        <Route path="hesabim" element={<HesabimPage />} />
+                    </Route>
+
+                    {/* Группа роутов для Normal и Kapida */}
+                    <Route element={<SharedLayout />}>
+                        <Route path="/normal" element={<NormalMainPage />} />
+                        <Route path="/kapida" element={<KapidaMainPage />} />
+                    </Route>
+
+                </Routes>
+            </main>
+            {/* Футер рендерится всегда, после основного контента */}
+            <Footer />
+        </>
+    );
+}
+
+export default App;
+```
+**Обратите внимание на вторую группу роутов:**
+` <Route element={<SharedLayout />}> ... </Route>`
+Это "безпутевой" родительский роут. Он не добавляет ничего к URL, но оборачивает все дочерние роуты в свой `element` (`SharedLayout`). Это идеальный способ применить один и тот же лэйаут к нескольким разным путям.
+
+### Что вы получили в итоге:
+
+1.  **Чистый `App.jsx`**: Он описывает только структуру, без деталей реализации.
+2.  **Простые компоненты**: `ExtraHeader` и `SharedHeader` делают только одну вещь и делают ее хорошо. Никаких сложных `useEffect`.
+3.  **Логичная файловая структура**: Легко найти нужный файл.
+4.  **Масштабируемость**: Если появится новый раздел `/premium` со своим хэдером, вы просто создадите `PremiumLayout` и добавите новую группу роутов в `App.jsx`.
+
+Это профессиональный подход к организации React-приложений с разной структурой страниц.

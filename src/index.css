@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+.selected-border-mask {
+  -webkit-mask: radial-gradient(15px at 15px 0, #0000 98%, #000) -15px;
+  mask: radial-gradient(15px at 15px 0, #0000 98%, #000) -15px;
+}
+
+@theme{
+    --shadow-dropdownNav:rgba(0, 0, 0, 0.1) 0px 1px 3px 0px;
+}
+
+.imageSliderContainer .swiper{
+  position: relative !important;
+}
+
+.imageSliderContainer .swiper-pagination {
+  bottom: 12px !important; 
+  position: absolute !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  background-color: rgba(60, 60, 60, 0.4);
+  padding: 0px 6px !important;
+  height: 18px !important;
+  border-radius: 9999px; 
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: auto !important;
+}
+
+.imageSliderContainer .swiper-pagination-bullet {
+  width: 7px;
+  height: 7px;
+  background-color: #D9D9D9; 
+  opacity: 1; 
+  transition: all 0.3s ease;
+}
+
+.imageSliderContainer .swiper-pagination-bullet-active {
+  background-color: #FFFFFF; 
+  width: 28px;
+  border-radius: 5px; 
+}
+*{
+  font-family: 'TTFors';
+}
